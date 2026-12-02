@@ -63,6 +63,8 @@ export const groupDiscount = { minPeople: 10, rate: 0.1 };
 
 export type Sel = {
   persons?: GroupPerson[];
+  /** Pareja (spa Basic o a domicilio para 2): masaje de la segunda persona, si es distinto */
+  massage2?: Pressure;
   type: BookType;
   massage: Pressure;
   level: Level;
@@ -82,11 +84,17 @@ export function quote(s: Sel): { total: number; unit: number; estimate: boolean;
       return { total: u, unit: u, estimate: false, discount: 0 };
     }
     case "pareja": {
-      const u = s.ritual === "premium" ? couple.premium[60] : couple.basic[s.massage === "profundo" ? "profundo" : "relajante"][s.min];
+      // Basic: cada persona paga su masaje individual Básico (igual a la tabla de pareja si los dos eligen el mismo)
+      const u = s.ritual === "premium" ? couple.premium[60] : individual[s.massage].basico[s.min] + individual[s.massage2 ?? s.massage].basico[s.min];
       return { total: u, unit: u, estimate: false, discount: 0 };
     }
     case "domicilio": {
       const u = home[homeKey(s.massage)][s.min];
+      // En pareja a domicilio, cada uno con su masaje
+      if (s.people === 2 && s.massage2) {
+        const tot = u + home[homeKey(s.massage2)][s.min];
+        return { total: tot, unit: tot, estimate: false, discount: 0 };
+      }
       return { total: u * s.people, unit: u, estimate: false, discount: 0 };
     }
     case "grupo": {

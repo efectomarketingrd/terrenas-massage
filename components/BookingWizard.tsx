@@ -74,6 +74,9 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
   const [ritual, setRitual] = useState<"basic" | "premium">(pre("ritual", ["basic", "premium"] as const, "basic"));
   const [occasion, setOccasion] = useState<Occasion>("none");
   const [people, setPeople] = useState(1);
+  // Pareja: cada persona puede elegir su masaje («Cada uno elige»); por defecto, el mismo para los dos
+  const [split, setSplit] = useState<"same" | "diff">("same");
+  const [massage2, setMassage2] = useState<Pressure>("profundo");
   const [place, setPlace] = useState<"spa" | "domicilio">(q.get("lugar") === "villa" ? "domicilio" : "spa");
   // Grupos: cuántas personas quieren cada masaje y duración (mínimo 3 en total)
   const [mix, setMix] = useState<Record<Pressure, Record<Minutes, number>>>({
@@ -105,11 +108,13 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
   // Reglas por tipo de servicio
   useEffect(() => {
     if (type === "pareja" && massage === "descontracturante") setMassage("relajante");
+    if (type === "pareja" && massage2 === "descontracturante") setMassage2("relajante");
     if (type === "pareja" && ritual === "premium") setMin(60);
-    if (type === "domicilio") setPeople((p) => Math.min(Math.max(p, 1), 6));
+    // A domicilio: Individual (1) o En pareja (2); desde 3 personas es Grupo
+    if (type === "domicilio") setPeople((p) => Math.min(Math.max(p, 1), 2));
     if (type !== "grupo" && zone === "samana") setZone("terrenas");
     setTherapists((n) => Math.min(Math.max(n, type === "grupo" ? 2 : 1), Math.min(8, Math.max(people, type === "grupo" ? 3 : 1))));
-  }, [type, ritual, massage, zone, people]);
+  }, [type, ritual, massage, massage2, zone, people]);
 
   // Calendario mensual (semana empieza en lunes); fechas como "AAAA-MM-DD" en hora de R.D.
   const openSet = useMemo(() => new Set(days), [days]);
@@ -160,7 +165,11 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
   const offsets = turns.map((_, i) => turns.slice(0, i).reduce((s, x) => s + x.min, 0));
 
   const isGroup = type === "grupo";
+  // Masaje para dos (Ritual Basic en el spa o pareja a domicilio): cada uno puede elegir el suyo
+  const isTwo = (type === "pareja" && ritual === "basic") || (type === "domicilio" && people === 2);
+  const m2 = isTwo && split === "diff" ? massage2 : undefined;
   const sel: Sel = {
+    massage2: m2,
     type,
     massage: isGroup && persons[0] ? persons[0].massage : massage,
     level: isGroup ? "basico" : level,
@@ -234,12 +243,12 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
     return { wd: rel || wd, md, full: `${rel ? rel + ", " : ""}${wd} ${md}` };
   };
 
-  const svcSel: ServiceSel = { type, massage, level, min, ritual, place, people, zone };
+  const svcSel: ServiceSel = { type, massage, level, min, ritual, place, people, zone, massage2: m2 };
   const serviceText = serviceLabel(t, svcSel);
 
   const priceText = (B = b) => {
     const base = `${fmtRd(price.total)} (${fmtUsd(price.total)})`;
-    if (type === "pareja") return `${base} ${B.forTwo}`;
+    if (type === "pareja" || isTwo) return `${base} ${B.forTwo}`;
     if (type === "grupo") return `${base} · ${people} ${B.people.toLowerCase()}${price.discount ? ` · ${B.discount}: −${fmtRd(price.discount)}` : ""}`;
     if (price.total !== price.unit) return `${base} · ${people} × ${fmtRd(price.unit)}${price.estimate ? ` · ${B.estimate}` : ""}`;
     return base;
@@ -297,12 +306,25 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
   const pickWhere = (w: "spa" | "villa") => {
     setWhere(w);
     setPlace(w === "villa" ? "domicilio" : "spa");
-    if (w === "villa" && type !== "grupo") setType("domicilio");
-    if (w === "spa" && type === "domicilio") setType("individual");
+    // Individual y En pareja existen en los dos lugares: se conserva lo que el cliente ya eligió
+    if (w === "villa" && type !== "grupo") {
+      setPeople(type === "pareja" || (type === "domicilio" && people === 2) ? 2 : 1);
+      setType("domicilio");
+    }
+    if (w === "spa" && type === "domicilio") setType(people === 2 ? "pareja" : "individual");
     setTried(false);
   };
   // El spa tiene una sola cabina, para 2 personas: los grupos en el spa van por turnos seguidos.
-  const typesHere: BookType[] = where === "villa" ? ["domicilio", "grupo"] : ["individual", "pareja", "grupo"];
+  // En la villa también se ofrece Individual · En pareja · Grupo (internamente: a domicilio con 1 o 2 personas, o grupo)
+  const typeOpts: { k: "individual" | "pareja" | "grupo"; on: boolean; pick: () => void; t: { t: string; d: string } }[] =
+    where === "villa"
+      ? [
+          { k: "individual", on: type === "domicilio" && people !== 2, pick: () => (setType("domicilio"), setPeople(1)), t: b.villaTypes.individual },
+          { k: "pareja", on: type === "domicilio" && people === 2, pick: () => (setType("domicilio"), setPeople(2)), t: b.villaTypes.pareja },
+          { k: "grupo", on: type === "grupo", pick: () => setType("grupo"), t: b.types.grupo },
+        ]
+      : (["individual", "pareja", "grupo"] as const).map((k) => ({ k, on: type === k, pick: () => setType(k), t: b.types[k] }));
+  const pressOpts = PRESS.filter((p) => type !== "pareja" || p !== "descontracturante").map((v) => ({ v, l: m.names[v], d: m.press[v] }));
 
   return (
     <div className="bk" ref={top}>
@@ -336,11 +358,11 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
           <>
           <Field label={b.type}>
             <div className="bk-types" role="radiogroup" aria-label={b.type}>
-              {typesHere.map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={type === k} className={type === k ? "is-on" : ""} onClick={() => setType(k)}>
-                  <ExpIcon k={k} size={26} />
-                  <b>{b.types[k].t}</b>
-                  <span>{b.types[k].d}</span>
+              {typeOpts.map((o) => (
+                <button key={o.k} type="button" role="radio" aria-checked={o.on} className={o.on ? "is-on" : ""} onClick={o.pick}>
+                  <ExpIcon k={o.k} size={26} />
+                  <b>{o.t.t}</b>
+                  <span>{o.t.d}</span>
                 </button>
               ))}
             </div>
@@ -352,15 +374,25 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
             </Field>
           )}
 
-          {!(type === "pareja" && ritual === "premium") && !isGroup && (
-            <Field label={b.massage}>
-              <Chips
-                label={b.massage}
-                value={massage}
-                onChange={setMassage}
-                opts={PRESS.filter((p) => type !== "pareja" || p !== "descontracturante").map((v) => ({ v, l: m.names[v], d: m.press[v] }))}
-              />
+          {isTwo && (
+            <Field label={b.each.label}>
+              <Chips label={b.each.label} value={split} onChange={setSplit} opts={(["same", "diff"] as const).map((v) => ({ v, l: b.each[v] }))} />
             </Field>
+          )}
+          {!(type === "pareja" && ritual === "premium") && !isGroup && (!isTwo || split === "same") && (
+            <Field label={b.massage}>
+              <Chips label={b.massage} value={massage} onChange={setMassage} opts={pressOpts} />
+            </Field>
+          )}
+          {isTwo && split === "diff" && (
+            <div className="bk-each">
+              <Field label={`${b.massage} · ${b.each.p1}`}>
+                <Chips label={b.each.p1} value={massage} onChange={setMassage} opts={pressOpts} />
+              </Field>
+              <Field label={`${b.massage} · ${b.each.p2}`}>
+                <Chips label={b.each.p2} value={massage2} onChange={setMassage2} opts={pressOpts} />
+              </Field>
+            </div>
           )}
 
           <div className="bk-row">
@@ -421,19 +453,6 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
             </Field>
           )}
 
-          {type === "domicilio" && (
-            <Field label={b.people}>
-              <div className="bk-count">
-                <button type="button" aria-label="−" onClick={() => setPeople((p) => Math.max(1, p - 1))}>
-                  −
-                </button>
-                <output aria-live="polite">{people}</output>
-                <button type="button" aria-label="+" onClick={() => setPeople((p) => Math.min(6, p + 1))}>
-                  +
-                </button>
-              </div>
-            </Field>
-          )}
 
           {spaGroup && (
             <Field label={b.turnsTitle}>
@@ -511,7 +530,7 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
               <b>{fmtRd(price.total)}</b>
               <span>
                 {fmtUsd(price.total)}
-                {type === "pareja" ? ` · ${b.forTwo}` : type === "grupo" ? ` · ${people} ${b.people.toLowerCase()}${price.discount ? " · −10 %" : ""}` : price.total !== price.unit ? ` · ${people} × ${fmtRd(price.unit)}` : ` · ${b.perPerson}`}
+                {type === "pareja" || isTwo ? ` · ${b.forTwo}` : type === "grupo" ? ` · ${people} ${b.people.toLowerCase()}${price.discount ? " · −10 %" : ""}` : price.total !== price.unit ? ` · ${people} × ${fmtRd(price.unit)}` : ` · ${b.perPerson}`}
               </span>
             </div>
             ) : (
@@ -817,7 +836,7 @@ export default function BookingWizard({ t, lang, msgT, query = {} }: { t: Dict; 
               <b>{fmtRd(price.total)}</b>
               <span>
                 ≈ {fmtUsd(price.total)}
-                {type === "pareja" ? ` · ${b.forTwo}` : type === "grupo" ? ` · ${people} ${b.people.toLowerCase()}${price.discount ? " · −10 %" : ""}` : price.total !== price.unit ? ` · ${people} × ${fmtRd(price.unit)}` : ` · ${b.perPerson}`}
+                {type === "pareja" || isTwo ? ` · ${b.forTwo}` : type === "grupo" ? ` · ${people} ${b.people.toLowerCase()}${price.discount ? " · −10 %" : ""}` : price.total !== price.unit ? ` · ${people} × ${fmtRd(price.unit)}` : ` · ${b.perPerson}`}
               </span>
             </div>
             <div className="tk__cut" aria-hidden="true" />

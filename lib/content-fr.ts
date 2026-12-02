@@ -219,9 +219,14 @@ export const fr: Dict = {
     types: {
       individual: { t: "Individuel", d: "Pour une personne" },
       pareja: { t: "En duo", d: "Ritual Connection, pour deux" },
-      domicilio: { t: "À domicile", d: "De 1 à 6 personnes" },
+      domicilio: { t: "À domicile", d: "Individuel ou en duo" },
       grupo: { t: "Groupe", d: "3 personnes ou plus" },
     },
+    villaTypes: {
+      individual: { t: "Individuel", d: "Une personne, dans votre villa ou hôtel" },
+      pareja: { t: "En duo", d: "Deux masseuses en même temps" },
+    },
+    each: { label: "Massage de chacun", same: "Le même pour les deux", diff: "Chacun choisit", p1: "Personne 1", p2: "Personne 2" },
     massage: "Massage",
     level: "Niveau",
     minutes: "Durée",

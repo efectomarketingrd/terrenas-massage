@@ -41,7 +41,7 @@ export function reservaCode(r: Reserva) {
     ZONES.indexOf(s.zone);
   const first = r.n.trim().split(/\s+/)[0]?.replace(/~/g, "").slice(0, 20) ?? "";
   const flags = (r.est ? 1 : 0) | (r.ok ? 2 : 0);
-  const parts = [({ es: "s", en: "e", fr: "f" } as const)[r.l] + flags, first, svc + s.people.toString(36), r.d.slice(2).replace(/-/g, "") + r.h.replace(":", ""), r.t.toString(36), r.due.toString(36)];
+  const parts = [({ es: "s", en: "e", fr: "f" } as const)[r.l] + flags, first, svc + s.people.toString(36), r.d.slice(2).replace(/-/g, "") + r.h.replace(":", ""), r.t.toString(36), r.due.toString(36), ...(s.massage2 && s.massage2 !== s.massage ? [String(PRESS.indexOf(s.massage2))] : [])];
   return toB64Url(parts.join("~"));
 }
 
@@ -51,7 +51,7 @@ export function readReserva(code: string): Reserva | null {
   try {
     const p = fromB64Url(code).split("~");
     if (p.length < 6) return null;
-    const [lf, n, sv, dh, t, due] = p;
+    const [lf, n, sv, dh, t, due, m2] = p;
     if (!/^\d{7}[0-9a-z]+$/.test(sv) || !/^\d{10}$/.test(dh)) return null;
     const flags = Number(lf.slice(1)) || 0;
     const num = (i: number) => Number(sv[i]);
@@ -67,6 +67,7 @@ export function readReserva(code: string): Reserva | null {
         place: num(5) ? "domicilio" : "spa",
         zone: ZONES[num(6)] ?? "terrenas",
         people: parseInt(sv.slice(7), 36) || 1,
+        ...(m2 && PRESS[Number(m2)] ? { massage2: PRESS[Number(m2)] } : {}),
       },
       d: `20${dh.slice(0, 2)}-${dh.slice(2, 4)}-${dh.slice(4, 6)}`,
       h: `${dh.slice(6, 8)}:${dh.slice(8, 10)}`,

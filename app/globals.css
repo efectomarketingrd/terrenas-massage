@@ -4805,3 +4805,6 @@ textarea.bk-input {
 @media (prefers-reduced-motion: reduce) {
   .czc, .czc__img img, .czc__route span { transition: none; }
 }
+
+/* Pareja: masaje de cada persona */
+.bk-each { display: grid; gap: 2px; padding: 12px 12px 4px; border-radius: 16px; background: var(--ice); border: 1px solid var(--line); }

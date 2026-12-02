@@ -215,9 +215,14 @@ const es = {
     types: {
       individual: { t: "Individual", d: "Para una persona" },
       pareja: { t: "En pareja", d: "Ritual Connection, para dos" },
-      domicilio: { t: "A domicilio", d: "De 1 a 6 personas" },
+      domicilio: { t: "A domicilio", d: "Individual o en pareja" },
       grupo: { t: "Grupo", d: "3 personas o más" },
     },
+    villaTypes: {
+      individual: { t: "Individual", d: "Una persona, en tu villa u hotel" },
+      pareja: { t: "En pareja", d: "Dos masajistas a la vez" },
+    },
+    each: { label: "Masaje de cada uno", same: "El mismo para los dos", diff: "Cada uno elige", p1: "Persona 1", p2: "Persona 2" },
     massage: "Masaje",
     level: "Nivel",
     minutes: "Duración",
@@ -801,9 +806,14 @@ const en: Dict = {
     types: {
       individual: { t: "Individual", d: "For one person" },
       pareja: { t: "Couples", d: "Ritual Connection, for two" },
-      domicilio: { t: "At your villa", d: "From 1 to 6 people" },
+      domicilio: { t: "At your villa", d: "Individual or couples" },
       grupo: { t: "Group", d: "3 people or more" },
     },
+    villaTypes: {
+      individual: { t: "Individual", d: "One person, at your villa or hotel" },
+      pareja: { t: "Couples", d: "Two therapists at once" },
+    },
+    each: { label: "Each person's massage", same: "Same for both", diff: "Each chooses", p1: "Person 1", p2: "Person 2" },
     massage: "Massage",
     level: "Level",
     minutes: "Length",
